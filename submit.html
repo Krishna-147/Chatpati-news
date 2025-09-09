@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submit News - Chatpati News 🐀</title>
+    <meta name="description" content="Submit your college news and updates">
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+</head>
+<body>
+    <!-- Dark Mode Toggle -->
+    <button id="darkModeToggle">🌙 Dark Mode</button>
+
+    <!-- Main Content -->
+    <main>
+        <div class="submit-container">
+            <h2>Submit Your News 🐀</h2>
+            
+            <!-- Submission Form -->
+            <form id="newsForm" novalidate>
+                <!-- News Text -->
+                <label for="newsText">News Text: *</label>
+                <textarea 
+                    id="newsText" 
+                    required 
+                    placeholder="What's happening on campus? Share your news here..."
+                    maxlength="1000"
+                    aria-describedby="text-help">
+                </textarea>
+                <small id="text-help" style="color: #888; font-size: 0.8rem;">
+                    Maximum 1000 characters
+                </small>
+
+                <!-- Media Upload -->
+                <label for="mediaUpload">Upload Photo/Video:</label>
+                <input 
+                    type="file" 
+                    id="mediaUpload" 
+                    accept="image/*,video/*"
+                    aria-describedby="media-help">
+                <small id="media-help" style="color: #888; font-size: 0.8rem;">
+                    Supported formats: JPG, PNG, GIF, MP4, WebM (Max 50MB)
+                </small>
+
+                <!-- Tags -->
+                <label for="tags">Tags:</label>
+                <input 
+                    type="text" 
+                    id="tags" 
+                    placeholder="sports, fest, tech, academics, hostel"
+                    aria-describedby="tags-help">
+                <small id="tags-help" style="color: #888; font-size: 0.8rem;">
+                    Separate multiple tags with commas
+                </small>
+
+                <!-- Submit Button -->
+                <button type="submit" class="submit-btn">
+                    🚀 Submit News
+                </button>
+            </form>
+
+            <!-- Back Link -->
+            <div style="text-align: center; margin-top: 20px;">
+                <a href="index.html">🐀 Back to Feed</a>
+            </div>
+
+            <!-- Submission Guidelines -->
+            <div class="guidelines" style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid var(--primary-color);">
+                <h3 style="margin-top: 0; color: var(--primary-color);">📋 Submission Guidelines</h3>
+                <ul style="margin: 10px 0; padding-left: 20px; line-height: 1.6;">
+                    <li>Keep your news accurate and relevant to college life</li>
+                    <li>Use appropriate tags to help others find your post</li>
+                    <li>Be respectful and follow community guidelines</li>
+                    <li>Large media files may take time to upload</li>
+                    <li>Double-check your content before submitting</li>
+                </ul>
+            </div>
+        </div>
+    </main>
+
+    <!-- Loading Modal -->
+    <div id="loadingModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="loading-spinner"></div>
+            <p>Uploading your news... 🐀</p>
+            <small>Please don't close this window</small>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module" src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"></script>
+    <script type="module" src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"></script>
+    <script type="module" src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js"></script>
+    
+    <!-- Custom Scripts -->
+    <script type="module" src="submit.js"></script>
+    <script src="darkmode.js" defer></script>
+
+    <!-- Additional Styles -->
+    <link rel="stylesheet" href="submit-styles.css">
+</body>
+</html>

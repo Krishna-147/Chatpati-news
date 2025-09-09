@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatpati News 🐀</title>
+    <meta name="description" content="College news feed - Stay updated with campus happenings">
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+</head>
+<body>
+    <!-- Splash Screen -->
+    <div id="splashScreen">
+        <img
+            src="https://res.cloudinary.com/dfrtdgcrs/image/upload/v1757073139/Screenshot_2025-09-04_160155_qkfosw.png"
+            alt="Chatpati News Logo" 
+            class="splash-logo">
+    </div>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Header -->
+        <header>
+            <h1>Chatpati News 🐀</h1>
+            
+            <!-- Control Buttons -->
+            <div class="header-controls">
+                <a href="submit.html">📝 Submit News</a>
+                <button onclick="addRandomCat()">🐱 Random Cat</button>
+            </div>
+        </header>
+
+        <!-- Dark Mode Toggle -->
+        <button id="darkModeToggle">🌙 Dark Mode</button>
+
+        <!-- Search Section -->
+        <section class="search-section">
+            <div class="search-bar">
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    placeholder="Search by text or #tag..."
+                    aria-label="Search posts">
+                <button id="searchBtn" aria-label="Search">🔍 Search</button>
+                <button id="clearSearchBtn" aria-label="Clear search">✖️ Clear</button>
+            </div>
+        </section>
+
+        <!-- News Feed -->
+        <section class="feed-section">
+            <div id="newsFeed" role="main" aria-live="polite">
+                <!-- Loading indicator -->
+                <div class="loading-indicator" style="text-align: center; padding: 40px; color: #888;">
+                    <h3>Loading posts... 🐀</h3>
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer style="text-align: center; margin-top: 40px; padding: 20px; color: #888; font-size: 0.9rem;">
+        <p>Made with 🐀 for college news • <a href="submit.html" style="color: inherit;">Submit News</a></p>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="darkmode.js" defer></script>
+    <script type="module" src="feed.js" defer></script>
+
+
+</body>
+</html>
