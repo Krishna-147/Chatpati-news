@@ -4,8 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Submit News - Chatpati News 🐀</title>
-    <meta name="description" content="Submit your college news and updates">
+    <meta name="description" content="Submit your college news, updates, and polls. Share what's happening on campus.">
+    <meta name="keywords" content="submit news, college updates, campus news, create poll">
+    
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="submit-styles.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 </head>
@@ -18,10 +21,37 @@
         <div class="submit-container">
             <h2>Submit Your News 🐀</h2>
             
+            <!-- Post Type Selection -->
+            <div class="post-type-selection">
+                <label>Post Type:</label>
+                <div style="display: flex; gap: 10px; margin: 10px 0;">
+                    <button type="button" id="regularPostBtn" class="secondary-btn" onclick="selectPostType('regular')">📝 Regular Post</button>
+                    <button type="button" id="pollPostBtn" class="trending-btn" onclick="selectPostType('poll')">🗳️ Create Poll</button>
+                </div>
+            </div>
+            
+            <!-- User Info Section -->
+            <div class="user-section">
+                <label for="userName">Your Name: *</label>
+                <input 
+                    type="text" 
+                    id="userName" 
+                    required 
+                    placeholder="Enter your name or handle"
+                    maxlength="50">
+                
+                <label for="userHandle">Handle/Username:</label>
+                <input 
+                    type="text" 
+                    id="userHandle" 
+                    placeholder="@yourhandle (optional)"
+                    maxlength="30">
+            </div>
+
             <!-- Submission Form -->
             <form id="newsForm" novalidate>
                 <!-- News Text -->
-                <label for="newsText">News Text: *</label>
+                <label for="newsText">Content: *</label>
                 <textarea 
                     id="newsText" 
                     required 
@@ -32,6 +62,36 @@
                 <small id="text-help" style="color: #888; font-size: 0.8rem;">
                     Maximum 1000 characters
                 </small>
+
+                <!-- Poll Section -->
+                <div id="pollSection" class="poll-section">
+                    <h3 style="color: var(--trending-color); margin-bottom: 15px;">🗳️ Poll Options</h3>
+                    <label for="pollQuestion">Poll Question: *</label>
+                    <input 
+                        type="text" 
+                        id="pollQuestion" 
+                        placeholder="Ask a question for your poll"
+                        maxlength="200">
+                    
+                    <div class="poll-options" id="pollOptions">
+                        <div class="poll-option-input">
+                            <input type="text" placeholder="Option 1" class="poll-option-text" maxlength="100">
+                            <button type="button" class="remove-poll-option danger-btn">❌</button>
+                        </div>
+                        <div class="poll-option-input">
+                            <input type="text" placeholder="Option 2" class="poll-option-text" maxlength="100">
+                            <button type="button" class="remove-poll-option danger-btn">❌</button>
+                        </div>
+                    </div>
+                    
+                    <button type="button" id="addPollOption" class="add-poll-option success-btn">➕ Add Option</button>
+                    
+                    <div style="margin-top: 15px;">
+                        <label>
+                            <input type="checkbox" id="allowMultipleVotes"> Allow multiple votes
+                        </label>
+                    </div>
+                </div>
 
                 <!-- Media Upload -->
                 <label for="mediaUpload">Upload Photo/Video:</label>
@@ -55,9 +115,25 @@
                     Separate multiple tags with commas
                 </small>
 
+                <!-- Priority Options -->
+                <div class="priority-section">
+                    <label>Priority Level:</label>
+                    <div style="display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap;">
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="radio" name="priority" value="normal" checked> 📄 Normal
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="radio" name="priority" value="important"> ⚠️ Important
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="radio" name="priority" value="urgent"> 🚨 Urgent
+                        </label>
+                    </div>
+                </div>
+
                 <!-- Submit Button -->
                 <button type="submit" class="submit-btn">
-                    🚀 Submit News
+                    🚀 <span id="submitBtnText">Submit News</span>
                 </button>
             </form>
 
@@ -67,15 +143,28 @@
             </div>
 
             <!-- Submission Guidelines -->
-            <div class="guidelines" style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid var(--primary-color);">
-                <h3 style="margin-top: 0; color: var(--primary-color);">📋 Submission Guidelines</h3>
-                <ul style="margin: 10px 0; padding-left: 20px; line-height: 1.6;">
+            <div class="guidelines">
+                <h3>📋 Submission Guidelines</h3>
+                <ul>
                     <li>Keep your news accurate and relevant to college life</li>
                     <li>Use appropriate tags to help others find your post</li>
                     <li>Be respectful and follow community guidelines</li>
+                    <li>For polls, provide clear and distinct options</li>
+                    <li>Important/Urgent posts may be reviewed before publishing</li>
                     <li>Large media files may take time to upload</li>
-                    <li>Double-check your content before submitting</li>
                 </ul>
+                
+                <h4 style="color: var(--trending-color); margin-top: 20px;">🏷️ Popular Tags</h4>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;">
+                    <span class="tag" onclick="addTag('academics')">academics</span>
+                    <span class="tag" onclick="addTag('sports')">sports</span>
+                    <span class="tag" onclick="addTag('fest')">fest</span>
+                    <span class="tag" onclick="addTag('hostel')">hostel</span>
+                    <span class="tag" onclick="addTag('tech')">tech</span>
+                    <span class="tag" onclick="addTag('placement')">placement</span>
+                    <span class="tag" onclick="addTag('event')">event</span>
+                    <span class="tag" onclick="addTag('announcement')">announcement</span>
+                </div>
             </div>
         </div>
     </main>
@@ -84,7 +173,7 @@
     <div id="loadingModal" class="modal" style="display: none;">
         <div class="modal-content">
             <div class="loading-spinner"></div>
-            <p>Uploading your news... 🐀</p>
+            <p id="loadingText">Uploading your news... 🐀</p>
             <small>Please don't close this window</small>
         </div>
     </div>
@@ -98,7 +187,46 @@
     <script type="module" src="submit.js"></script>
     <script src="darkmode.js" defer></script>
 
-    <!-- Additional Styles -->
-    <link rel="stylesheet" href="submit-styles.css">
+    <script>
+        let currentPostType = 'regular';
+
+        function selectPostType(type) {
+            currentPostType = type;
+            const regularBtn = document.getElementById('regularPostBtn');
+            const pollBtn = document.getElementById('pollPostBtn');
+            const pollSection = document.getElementById('pollSection');
+            const submitBtnText = document.getElementById('submitBtnText');
+            const loadingText = document.getElementById('loadingText');
+            
+            if (type === 'poll') {
+                regularBtn.classList.remove('active');
+                pollBtn.classList.add('active');
+                pollSection.classList.add('active');
+                submitBtnText.textContent = 'Create Poll';
+                loadingText.textContent = 'Creating your poll... 🐀';
+            } else {
+                regularBtn.classList.add('active');
+                pollBtn.classList.remove('active');
+                pollSection.classList.remove('active');
+                submitBtnText.textContent = 'Submit News';
+                loadingText.textContent = 'Uploading your news... 🐀';
+            }
+        }
+
+        // Initialize with regular post
+        selectPostType('regular');
+
+        // Add tag function
+        function addTag(tagName) {
+            const tagsInput = document.getElementById('tags');
+            const currentTags = tagsInput.value.trim();
+            
+            if (currentTags === '') {
+                tagsInput.value = tagName;
+            } else if (!currentTags.includes(tagName)) {
+                tagsInput.value = currentTags + ', ' + tagName;
+            }
+        }
+    </script>
 </body>
 </html>
