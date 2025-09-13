@@ -1,16 +1,20 @@
+import dotenv from "dotenv";
+dotenv.config();
+
 // --- Firebase Setup ---
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp }
 from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyChyzBTKhR6BqGSirHksHXrSIzIoMIJBBg",
-  authDomain: "chatpati-news-b0da2.firebaseapp.com",
-  projectId: "chatpati-news-b0da2",
-  storageBucket: "chatpati-news-b0da2.appspot.com",
-  messagingSenderId: "371334762322",
-  appId: "1:371334762322:web:56baa8e5bb215f3dd1b48b"
+  apiKey: process.env.FIREBASE_API_KEY,
+  authDomain: process.env.FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.FIREBASE_PROJECT_ID,
+  storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.FIREBASE_APP_ID
 };
+
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
@@ -77,14 +81,16 @@ function validateForm(text, mediaFile, tags) {
 async function uploadToCloudinary(file) {
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("upload_preset", "unsigned_preset");
+    formData.append("upload_preset", process.env.CLOUDINARY_UPLOAD_PRESET);
 
-    const resourceType = file.type.startsWith("video") ? "video" : "image";
+const response = await fetch(
+  `https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`,
+  {
+    method: "POST",
+    body: formData
+  }
+);
 
-    const response = await fetch(`https://api.cloudinary.com/v1_1/dfrtdgcrs/${resourceType}/upload`, {
-        method: "POST",
-        body: formData
-    });
 
     if (!response.ok) throw new Error(`Upload failed: ${response.status} ${response.statusText}`);
 
