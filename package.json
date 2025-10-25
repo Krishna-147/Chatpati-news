@@ -1,0 +1,26 @@
+{
+  "name": "chatpati-news",
+  "version": "1.0.0",
+  "description": "An anonymous news-sharing platform where users can post updates, share images/videos, comment, vote in polls, and explore trending posts — all powered by **Firebase** and **Cloudinary**.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Krishna-147/Chatpati-news.git"
+  },
+  "keywords": ["news", "firebase", "cloudinary", "college", "social"],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Krishna-147/Chatpati-news/issues"
+  },
+  "homepage": "https://github.com/Krishna-147/Chatpati-news#readme",
+  "devDependencies": {
+    "dotenv": "^17.2.3",
+    "vite": "^7.1.12"
+  }
+}
