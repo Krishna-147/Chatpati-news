@@ -1274,3 +1274,337 @@ body.dark-mode .submit-container select {
     margin: 20px auto;
   }
 }
+/* User Profile Styles */
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+body.dark-mode .user-info {
+  border-bottom: 1px solid var(--border-dark);
+}
+
+.user-avatar {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 700;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.user-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.user-name {
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--text-light);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.dark-mode .user-name {
+  color: var(--text-dark);
+}
+
+.user-handle {
+  font-size: 0.85rem;
+  color: #888;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.dark-mode .user-handle {
+  color: #aaa;
+}
+
+/* Priority Badges */
+.priority-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-left: 10px;
+}
+
+.priority-badge.important {
+  background: #ff9800;
+  color: white;
+}
+
+.priority-badge.urgent {
+  background: #f44336;
+  color: white;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+/* Pin Badge */
+.pin-badge {
+  background: linear-gradient(45deg, var(--primary-color), var(--primary-hover));
+  color: white;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: inline-block;
+}
+
+/* Pinned Post Styling */
+.news.pinned {
+  border: 2px solid var(--primary-color);
+  background: linear-gradient(to bottom, rgba(255, 123, 84, 0.05), white);
+}
+
+body.dark-mode .news.pinned {
+  background: linear-gradient(to bottom, rgba(255, 123, 84, 0.1), var(--card-dark));
+}
+
+/* Poll Styles */
+.poll-container {
+  background: rgba(111, 177, 252, 0.1);
+  padding: 20px;
+  border-radius: 12px;
+  margin: 15px 0;
+  border: 2px solid rgba(111, 177, 252, 0.3);
+  transition: all 0.3s ease;
+}
+
+body.dark-mode .poll-container {
+  background: rgba(111, 177, 252, 0.05);
+  border-color: rgba(111, 177, 252, 0.2);
+}
+
+.poll-question {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--primary-color);
+  margin-bottom: 15px;
+  line-height: 1.4;
+}
+
+.poll-options {
+  margin: 10px 0;
+}
+
+.poll-option {
+  position: relative;
+  padding: 12px 15px;
+  margin: 8px 0;
+  border-radius: 8px;
+  background: rgb(171, 113, 92);
+  cursor: pointer;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  border: 2px solid var(--border-light);
+}
+
+body.dark-mode .poll-option {
+  background: var(--card-dark);
+  border-color: var(--border-dark);
+}
+
+body.dark-mode .poll-text {
+  color: var(--text-dark);
+}
+
+body.dark-mode .poll-text span {
+  color: var(--text-dark);
+}
+
+.poll-option:hover {
+  transform: translateX(4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.poll-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(111, 177, 252, 0.3), rgba(111, 177, 252, 0.1));
+  transition: width 0.5s ease;
+  z-index: 0;
+}
+
+.poll-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 500;
+  gap: 10px;
+}
+
+.poll-footer {
+  margin-top: 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  color: #888;
+  padding-top: 10px;
+  border-top: 1px solid rgba(111, 177, 252, 0.2);
+}
+
+/* Toast Notifications */
+.toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  padding: 15px 25px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  z-index: 10000;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  animation: slideIn 0.3s ease;
+  max-width: 300px;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.toast.success {
+  background: #4caf50;
+  color: white;
+}
+
+.toast.error {
+  background: #ff4e4e;
+  color: white;
+}
+
+.toast.info {
+  background: #6fb1fc;
+  color: white;
+}
+
+/* Comment Styling */
+.comment-item {
+  background: #f8f9fa;
+  padding: 10px;
+  border-radius: 10px;
+  margin: 8px 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+body.dark-mode .comment-item {
+  background: #2a2a3d;
+}
+
+.comment-input-section {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+/* Highlight animation for linked posts */
+.news.highlight {
+  animation: highlightPulse 2s ease;
+}
+
+@keyframes highlightPulse {
+  0%, 100% {
+    box-shadow: 0 8px 32px var(--shadow-light);
+  }
+  50% {
+    box-shadow: 0 8px 32px rgba(255, 123, 84, 0.5);
+    transform: scale(1.02);
+  }
+}
+
+/* Loading Spinner */
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid #f3f3f3;
+  border-top: 4px solid var(--primary-color);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 20px auto;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .user-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 1rem;
+  }
+  
+  .user-name {
+    font-size: 0.95rem;
+  }
+  
+  .user-handle {
+    font-size: 0.8rem;
+  }
+  
+  .poll-question {
+    font-size: 1rem;
+  }
+  
+  .poll-text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  
+  .poll-footer {
+    flex-direction: column;
+    gap: 5px;
+    align-items: flex-start;
+  }
+  
+  .toast {
+    right: 10px;
+    left: 10px;
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .priority-badge,
+  .pin-badge {
+    font-size: 0.7rem;
+    padding: 3px 8px;
+    margin-left: 5px;
+  }
+}

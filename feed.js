@@ -3,7 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
     getFirestore, collection, query, orderBy, where, limit,
     doc, updateDoc, deleteDoc, increment,
-    addDoc, serverTimestamp, onSnapshot, arrayUnion
+    addDoc, serverTimestamp, onSnapshot, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -15,12 +15,20 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
-
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 let allPosts = [];
 let currentFilter = 'all';
-let trendingVisible = true;
+
+// Get or create user ID for voting
+function getUserId() {
+    let userId = localStorage.getItem('chatpati_user_id');
+    if (!userId) {
+        userId = 'user_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        localStorage.setItem('chatpati_user_id', userId);
+    }
+    return userId;
+}
 
 // --- Utility Functions ---
 function calculateTrendingScore(post) {
@@ -50,11 +58,24 @@ function showMessage(message, type = "info") {
     const toast = document.createElement("div");
     toast.className = `toast ${type}`;
     toast.textContent = message;
+    toast.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 15px 25px;
+        background: ${type === 'success' ? '#4caf50' : type === 'error' ? '#ff4e4e' : '#6fb1fc'};
+        color: white;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        z-index: 10000;
+        font-weight: 500;
+        transition: opacity 0.3s ease;
+        animation: slideIn 0.3s ease;
+    `;
     document.body.appendChild(toast);
     
     setTimeout(() => {
         toast.style.opacity = "0";
-        toast.style.transform = "translateX(100%)";
         setTimeout(() => {
             if (toast.parentNode) {
                 toast.parentNode.removeChild(toast);
@@ -66,33 +87,20 @@ function showMessage(message, type = "info") {
 // --- Share Functions ---
 function sharePost(postId, postText) {
     const url = getPostUrl(postId);
-    const shareModal = document.getElementById('shareModal');
-    const shareInput = shareModal.querySelector('.share-link-input');
     
-    shareInput.value = url;
-    shareModal.classList.add('active');
-    
-    const twitterBtn = shareModal.querySelector('.twitter-share');
-    const facebookBtn = shareModal.querySelector('.facebook-share');
-    const whatsappBtn = shareModal.querySelector('.whatsapp-share');
-    const copyBtn = shareModal.querySelector('.copy-link');
-    
-    const text = encodeURIComponent(postText.substring(0, 100) + "...");
-    const encodedUrl = encodeURIComponent(url);
-    
-    twitterBtn.onclick = () => window.open(`https://twitter.com/intent/tweet?text=${text}&url=${encodedUrl}`, '_blank');
-    facebookBtn.onclick = () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`, '_blank');
-    whatsappBtn.onclick = () => window.open(`https://wa.me/?text=${text}%20${encodedUrl}`, '_blank');
-    copyBtn.onclick = () => {
+    if (navigator.share) {
+        navigator.share({
+            title: 'Chatpati News',
+            text: postText,
+            url: url
+        }).catch(err => console.log('Error sharing:', err));
+    } else {
         navigator.clipboard.writeText(url).then(() => {
             showMessage('Link copied to clipboard! 📋', 'success');
-            closeShareModal();
+        }).catch(err => {
+            showMessage('Could not copy link', 'error');
         });
-    };
-}
-
-function closeShareModal() {
-    document.getElementById('shareModal').classList.remove('active');
+    }
 }
 
 // --- Search and Filter Functions ---
@@ -109,12 +117,10 @@ function performSearch() {
         const tagMatch = post.tags && post.tags.some(tag => 
             tag.toLowerCase().includes(searchTerm.replace('#', ''))
         );
-        const userMatch = post.user && (
-            post.user.name.toLowerCase().includes(searchTerm.replace('@', '')) ||
-            (post.user.handle && post.user.handle.toLowerCase().includes(searchTerm.replace('@', '')))
-        );
+        const userMatch = post.userName && post.userName.toLowerCase().includes(searchTerm.replace('@', ''));
+        const handleMatch = post.userHandle && post.userHandle.toLowerCase().includes(searchTerm.replace('@', ''));
         
-        return textMatch || tagMatch || userMatch;
+        return textMatch || tagMatch || userMatch || handleMatch;
     });
     
     renderPosts(filteredPosts);
@@ -123,10 +129,6 @@ function performSearch() {
 
 function setFilter(filter) {
     currentFilter = filter;
-    document.querySelectorAll('.filter-tab').forEach(tab => {
-        tab.classList.remove('active');
-    });
-    document.querySelector(`[data-filter="${filter}"]`).classList.add('active');
     renderFilteredPosts();
 }
 
@@ -138,13 +140,10 @@ function renderFilteredPosts() {
             filteredPosts = filteredPosts.filter(post => post.pinned);
             break;
         case 'polls':
-            filteredPosts = filteredPosts.filter(post => post.type === 'poll');
+            filteredPosts = filteredPosts.filter(post => post.postType === 'poll');
             break;
-        case 'trending':
-            filteredPosts = filteredPosts
-                .map(post => ({ ...post, trendingScore: calculateTrendingScore(post) }))
-                .filter(post => post.trendingScore > 1)
-                .sort((a, b) => b.trendingScore - a.trendingScore);
+        case 'important':
+            filteredPosts = filteredPosts.filter(post => post.priority === 'important' || post.priority === 'urgent');
             break;
         case 'recent':
             filteredPosts = filteredPosts
@@ -168,67 +167,38 @@ function renderFilteredPosts() {
     renderPosts(filteredPosts);
 }
 
-// --- Trending Functions ---
-function renderTrendingPosts() {
-    const trendingContainer = document.getElementById("trendingPosts");
-    if (!trendingContainer) return;
-    
-    const trendingPosts = allPosts
-        .map(post => ({ ...post, trendingScore: calculateTrendingScore(post) }))
-        .filter(post => post.trendingScore > 0.5)
-        .sort((a, b) => b.trendingScore - a.trendingScore)
-        .slice(0, 5);
-    
-    if (trendingPosts.length === 0) {
-        trendingContainer.innerHTML = '<p class="no-trending">No trending posts yet 🐀</p>';
-        return;
-    }
-    
-    trendingContainer.innerHTML = trendingPosts.map((post, index) => `
-        <div class="trending-item" onclick="scrollToPost('${post.id}')">
-            <div class="trending-item-text">
-                ${index + 1}. ${post.text.substring(0, 80)}${post.text.length > 80 ? '...' : ''}
-            </div>
-            <div class="trending-item-stats">
-                <span>❤️ ${post.likes || 0}</span>
-                <span>💬 ${post.commentCount || 0}</span>
-                <span>👀 ${post.views || 0}</span>
-            </div>
-        </div>
-    `).join('');
-}
-
-function scrollToPost(postId) {
-    const postElement = document.querySelector(`[data-post-id="${postId}"]`);
-    if (postElement) {
-        postElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        postElement.classList.add('highlight');
-        setTimeout(() => {
-            postElement.classList.remove('highlight');
-        }, 2000);
-    }
-}
-
-function toggleTrending() {
-    const trendingSection = document.getElementById('trendingSection');
-    trendingVisible = !trendingVisible;
-    trendingSection.style.display = trendingVisible ? 'block' : 'none';
-    
-    const toggleBtn = document.getElementById('toggleTrendingBtn');
-    if (toggleBtn) {
-        toggleBtn.textContent = trendingVisible ? '📊 Hide Trending' : '📊 Show Trending';
-    }
-}
-
 // --- Poll Functions ---
 async function voteInPoll(postId, optionIndex) {
+    const userId = getUserId();
+    
     try {
         const postRef = doc(db, "posts", postId);
+        const post = allPosts.find(p => p.id === postId);
+        
+        if (!post || !post.pollOptions) {
+            showMessage("Poll not found", "error");
+            return;
+        }
+        
+        // Check if user already voted
+        const voters = post.voters || [];
+        const hasVoted = voters.includes(userId);
+        
+        if (hasVoted && !post.allowMultipleVotes) {
+            showMessage("You've already voted in this poll! 🗳️", "error");
+            return;
+        }
+        
+        // Update vote count
+        const updatedOptions = [...post.pollOptions];
+        updatedOptions[optionIndex].votes = (updatedOptions[optionIndex].votes || 0) + 1;
+        
         await updateDoc(postRef, {
-            [`poll.options.${optionIndex}.votes`]: increment(1),
-            [`poll.totalVotes`]: increment(1),
+            pollOptions: updatedOptions,
+            voters: arrayUnion(userId),
             views: increment(1)
         });
+        
         console.log("🐀 Vote recorded");
         showMessage("Vote recorded! 🗳️", "success");
     } catch (error) {
@@ -237,35 +207,87 @@ async function voteInPoll(postId, optionIndex) {
     }
 }
 
-function renderPoll(poll, postId) {
-    if (!poll || !poll.question) return '';
+function renderPoll(post, postId) {
+    if (!post.pollQuestion || !post.pollOptions) return '';
     
-    const totalVotes = poll.totalVotes || 0;
+    const userId = getUserId();
+    const voters = post.voters || [];
+    const hasVoted = voters.includes(userId);
+    const totalVotes = post.pollOptions.reduce((sum, opt) => sum + (opt.votes || 0), 0);
     
-    let pollHtml = `<div class="poll-container">
-        <div class="poll-question">${poll.question}</div>`;
+    let pollHtml = `<div class="poll-container" style="
+        background: rgba(111, 177, 252, 0.1);
+        padding: 20px;
+        border-radius: 12px;
+        margin: 15px 0;
+        border: 2px solid rgba(111, 177, 252, 0.3);
+    ">
+        <div class="poll-question" style="
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 15px;
+        ">📊 ${post.pollQuestion}</div>
+        <div class="poll-options">`;
     
-    if (poll.options && poll.options.length > 0) {
-        pollHtml += `<div class="poll-results">`;
+    post.pollOptions.forEach((option, index) => {
+        const votes = option.votes || 0;
+        const percentage = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
         
-        poll.options.forEach((option, index) => {
-            const votes = option.votes || 0;
-            const percentage = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
-            
-            pollHtml += `
-                <div class="poll-result-bar" onclick="voteInPoll('${postId}', ${index})">
-                    <div class="poll-result-fill" style="width: ${percentage}%"></div>
-                    <div class="poll-result-text">${option.text} - ${votes} votes (${percentage}%)</div>
-                </div>`;
-        });
-        
-        pollHtml += `</div>
-            <small class="poll-stats">
-                Total votes: ${totalVotes} • Click options to vote
-            </small>`;
-    }
+        pollHtml += `
+            <div class="poll-option" 
+                 onclick="voteInPoll('${postId}', ${index})"
+                 style="
+                    position: relative;
+                    padding: 12px 15px;
+                    margin: 8px 0;
+                    border-radius: 8px;
+                    background: white;
+                    cursor: pointer;
+                    overflow: hidden;
+                    transition: all 0.3s ease;
+                    border: 2px solid var(--border-light);
+                 "
+                 onmouseover="this.style.transform='translateX(4px)'"
+                 onmouseout="this.style.transform='translateX(0)'">
+                <div class="poll-fill" style="
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    height: 100%;
+                    width: ${percentage}%;
+                    background: linear-gradient(90deg, rgba(111, 177, 252, 0.3), rgba(111, 177, 252, 0.1));
+                    transition: width 0.5s ease;
+                    z-index: 0;
+                "></div>
+                <div class="poll-text" style="
+                    position: relative;
+                    z-index: 1;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    font-weight: 500;
+                ">
+                    <span>${option.text}</span>
+                    <span style="color: #2f2525ff; font-size: 0.9rem;">${votes} votes (${percentage}%)</span>
+                </div>
+            </div>`;
+    });
     
-    pollHtml += `</div>`;
+    pollHtml += `</div>
+        <div class="poll-footer" style="
+            margin-top: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            color: #888;
+        ">
+            <span>Total votes: ${totalVotes}</span>
+            <span>${hasVoted ? '✅ You voted' : '🗳️ Click to vote'}</span>
+        </div>
+    </div>`;
+    
     return pollHtml;
 }
 
@@ -326,6 +348,18 @@ function showReportDialog(postId) {
     }
 }
 
+// --- Get Priority Badge ---
+function getPriorityBadge(priority) {
+    if (!priority || priority === 'normal') return '';
+    
+    const badges = {
+        'important': '<span class="priority-badge important" style="background: #ff9800; color: white; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; margin-left: 10px;">⚠️ Important</span>',
+        'urgent': '<span class="priority-badge urgent" style="background: #f44336; color: white; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; margin-left: 10px;">🚨 Urgent</span>'
+    };
+    
+    return badges[priority] || '';
+}
+
 // --- Render Posts Function ---
 function renderPosts(posts) {
     const feedContainer = document.getElementById("newsFeed");
@@ -338,7 +372,15 @@ function renderPosts(posts) {
 
     if (posts.length === 0) {
         feedContainer.innerHTML = `
-            <div class="no-posts">
+            <div class="no-posts" style="
+                background: #f8f9fa;
+                border: 1px solid #e9ecef;
+                border-radius: 16px;
+                padding: 40px;
+                text-align: center;
+                color: #888;
+                margin: 20px 0;
+            ">
                 <h3>No posts found 🐀</h3>
                 <p>Try a different search term or add some news!</p>
             </div>
@@ -354,54 +396,92 @@ function renderPosts(posts) {
         // Add pinned class and badge
         if (post.pinned) {
             postDiv.classList.add("pinned");
-            const pinBadge = document.createElement("div");
-            pinBadge.classList.add("pin-badge");
-            pinBadge.innerHTML = "📌 Pinned";
-            postDiv.appendChild(pinBadge);
+            postDiv.style.border = '2px solid var(--primary-color)';
         }
 
-        // User info section
-        if (post.user) {
-            const userInfo = document.createElement("div");
-            userInfo.classList.add("user-info");
+        // Priority and pinned badges at top
+        if (post.pinned || post.priority) {
+            const badgesDiv = document.createElement("div");
+            badgesDiv.style.cssText = "display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;";
             
-            const avatar = document.createElement("div");
-            avatar.classList.add("user-avatar");
-            avatar.textContent = post.user.name.charAt(0).toUpperCase();
+            if (post.pinned) {
+                badgesDiv.innerHTML += '<span class="pin-badge" style="background: linear-gradient(45deg, var(--primary-color), var(--primary-hover)); color: white; padding: 4px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 600;">📌 Pinned</span>';
+            }
             
-            const userDetails = document.createElement("div");
-            userDetails.classList.add("user-details");
-            
-            const userName = document.createElement("div");
-            userName.classList.add("user-name");
-            userName.textContent = post.user.name;
-            
-            const userHandle = document.createElement("div");
-            userHandle.classList.add("user-handle");
-            userHandle.textContent = post.user.handle ? `@${post.user.handle}` : 'Anonymous';
-            
-            userDetails.appendChild(userName);
-            userDetails.appendChild(userHandle);
-            userInfo.appendChild(avatar);
-            userInfo.appendChild(userDetails);
-            postDiv.appendChild(userInfo);
+            badgesDiv.innerHTML += getPriorityBadge(post.priority);
+            postDiv.appendChild(badgesDiv);
         }
+
+        // User info section with avatar
+        const userInfo = document.createElement("div");
+        userInfo.style.cssText = `
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 15px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-light);
+        `;
+        
+        const avatar = document.createElement("div");
+        avatar.style.cssText = `
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+        `;
+        avatar.textContent = (post.userName || 'Anonymous').charAt(0).toUpperCase();
+        
+        const userDetails = document.createElement("div");
+        userDetails.style.cssText = "flex: 1; min-width: 0;";
+        
+        const userName = document.createElement("div");
+        userName.style.cssText = `
+            font-weight: 600;
+            font-size: 1rem;
+            color: var(--text-light);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        `;
+        userName.textContent = post.userName || 'Anonymous User';
+        
+        const userHandle = document.createElement("div");
+        userHandle.style.cssText = `
+            font-size: 0.85rem;
+            color: #888;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        `;
+        userHandle.textContent = post.userHandle ? `@${post.userHandle}` : 'Anonymous';
+        
+        userDetails.appendChild(userName);
+        userDetails.appendChild(userHandle);
+        userInfo.appendChild(avatar);
+        userInfo.appendChild(userDetails);
+        postDiv.appendChild(userInfo);
 
         // Text content
         if (post.text) {
             const textEl = document.createElement("p");
             textEl.textContent = post.text;
+            textEl.style.cssText = "margin: 0 0 15px; line-height: 1.6; font-size: 1.05rem;";
             postDiv.appendChild(textEl);
         }
 
         // Poll content
-        if (post.type === 'poll' && post.poll) {
-            const pollHtml = renderPoll(post.poll, id);
-            if (pollHtml) {
-                const pollDiv = document.createElement("div");
-                pollDiv.innerHTML = pollHtml;
-                postDiv.appendChild(pollDiv);
-            }
+        if (post.postType === 'poll' && post.pollQuestion) {
+            const pollDiv = document.createElement("div");
+            pollDiv.innerHTML = renderPoll(post, id);
+            postDiv.appendChild(pollDiv);
         }
 
         // Media content
@@ -431,10 +511,17 @@ function renderPosts(posts) {
 
         // Tags
         if (post.tags && post.tags.length > 0) {
-            const tagsEl = document.createElement("p");
-            tagsEl.classList.add("tags");
-            tagsEl.textContent = `#${post.tags.join(" #")}`;
-            postDiv.appendChild(tagsEl);
+            const tagsDiv = document.createElement("div");
+            tagsDiv.style.cssText = "display: flex; flex-wrap: wrap; gap: 8px; margin: 15px 0;";
+            
+            post.tags.forEach(tag => {
+                const tagSpan = document.createElement("span");
+                tagSpan.className = "tag";
+                tagSpan.textContent = `#${tag}`;
+                tagsDiv.appendChild(tagSpan);
+            });
+            
+            postDiv.appendChild(tagsDiv);
         }
 
         // Timestamp
@@ -445,7 +532,23 @@ function renderPosts(posts) {
             try {
                 if (post.timestamp.toDate) {
                     const date = post.timestamp.toDate();
-                    timeEl.textContent = date.toLocaleString();
+                    const now = new Date();
+                    const diffMs = now - date;
+                    const diffMins = Math.floor(diffMs / 60000);
+                    const diffHours = Math.floor(diffMs / 3600000);
+                    const diffDays = Math.floor(diffMs / 86400000);
+                    
+                    if (diffMins < 1) {
+                        timeEl.textContent = "Just now";
+                    } else if (diffMins < 60) {
+                        timeEl.textContent = `${diffMins} minute${diffMins !== 1 ? 's' : ''} ago`;
+                    } else if (diffHours < 24) {
+                        timeEl.textContent = `${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
+                    } else if (diffDays < 7) {
+                        timeEl.textContent = `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
+                    } else {
+                        timeEl.textContent = date.toLocaleDateString();
+                    }
                 } else {
                     timeEl.textContent = post.timestamp;
                 }
@@ -463,7 +566,7 @@ function renderPosts(posts) {
 
         // Like button
         const likeBtn = document.createElement("button");
-        likeBtn.textContent = `❤️ Like (${post.likes || 0})`;
+        likeBtn.textContent = `❤️ ${post.likes || 0}`;
         likeBtn.classList.add("success-btn");
         likeBtn.addEventListener("click", async () => {
             try {
@@ -481,7 +584,7 @@ function renderPosts(posts) {
         // Share button
         const shareBtn = document.createElement("button");
         shareBtn.textContent = "🔗 Share";
-        shareBtn.classList.add("secondary-btn", "share-btn");
+        shareBtn.classList.add("secondary-btn");
         shareBtn.addEventListener("click", () => {
             sharePost(id, post.text || 'Check out this post!');
         });
@@ -490,21 +593,23 @@ function renderPosts(posts) {
         // Pin button
         const pinBtn = document.createElement("button");
         pinBtn.textContent = post.pinned ? "📌 Unpin" : "📌 Pin";
-        pinBtn.classList.add("warning-btn", "pin-btn");
+        pinBtn.classList.add("secondary-btn");
         pinBtn.addEventListener("click", () => pinPost(id));
         actions.appendChild(pinBtn);
 
         // Report button
         const reportBtn = document.createElement("button");
-        reportBtn.textContent = "🚨 Report";
-        reportBtn.classList.add("danger-btn", "report-btn");
+        reportBtn.textContent = "🚨";
+        reportBtn.classList.add("danger-btn");
+        reportBtn.title = "Report post";
         reportBtn.addEventListener("click", () => showReportDialog(id));
         actions.appendChild(reportBtn);
 
         // Edit button
         const editBtn = document.createElement("button");
-        editBtn.textContent = "✏️ Edit";
+        editBtn.textContent = "✏️";
         editBtn.classList.add("secondary-btn");
+        editBtn.title = "Edit post";
         editBtn.addEventListener("click", async () => {
             const newText = prompt("Update post text:", post.text || "");
             const newTags = prompt("Update tags (comma separated):", post.tags ? post.tags.join(", ") : "");
@@ -515,9 +620,11 @@ function renderPosts(posts) {
                         text: newText.trim(),
                         tags: newTags ? newTags.split(",").map(t => t.trim()) : []
                     });
+                    showMessage("Post updated! 🐀", "success");
                     console.log("🐀 Post updated");
                 } catch (error) {
                     console.error("🐀 Error updating post:", error);
+                    showMessage("Failed to update post", "error");
                 }
             }
         });
@@ -525,15 +632,18 @@ function renderPosts(posts) {
 
         // Delete button
         const delBtn = document.createElement("button");
-        delBtn.textContent = "🗑️ Delete";
+        delBtn.textContent = "🗑️";
         delBtn.classList.add("danger-btn");
+        delBtn.title = "Delete post";
         delBtn.addEventListener("click", async () => {
             if (confirm("Are you sure you want to delete this post? 🐀")) {
                 try {
                     await deleteDoc(doc(db, "posts", id));
+                    showMessage("Post deleted! 🐀", "success");
                     console.log("🐀 Post deleted");
                 } catch (error) {
                     console.error("🐀 Error deleting post:", error);
+                    showMessage("Failed to delete post", "error");
                 }
             }
         });
@@ -543,8 +653,9 @@ function renderPosts(posts) {
 
         // Comments Section
         const toggleBtn = document.createElement("button");
-        toggleBtn.textContent = "🐀 Show Comments";
+        toggleBtn.textContent = `💬 Comments ${post.commentCount ? `(${post.commentCount})` : ''}`;
         toggleBtn.classList.add("secondary-btn");
+        toggleBtn.style.marginTop = "10px";
         postDiv.appendChild(toggleBtn);
 
         const commentsSection = document.createElement("div");
@@ -552,8 +663,8 @@ function renderPosts(posts) {
         commentsSection.style.display = "none";
         commentsSection.innerHTML = `
             <div class="commentsList"></div>
-            <div class="comment-input-section">
-                <input type="text" placeholder="Write a comment..." class="commentInput">
+            <div class="comment-input-section" style="display: flex; gap: 10px; align-items: center;">
+                <input type="text" placeholder="Write a comment..." class="commentInput" style="flex: 1;">
                 <button class="addCommentBtn success-btn">Post</button>
             </div>
         `;
@@ -563,10 +674,10 @@ function renderPosts(posts) {
         toggleBtn.addEventListener("click", () => {
             if (commentsSection.style.display === "none") {
                 commentsSection.style.display = "block";
-                toggleBtn.textContent = "🐀 Hide Comments";
+                toggleBtn.textContent = `💬 Hide Comments ${post.commentCount ? `(${post.commentCount})` : ''}`;
             } else {
                 commentsSection.style.display = "none";
-                toggleBtn.textContent = "🐀 Show Comments";
+                toggleBtn.textContent = `💬 Comments ${post.commentCount ? `(${post.commentCount})` : ''}`;
             }
         });
 
@@ -582,21 +693,31 @@ function renderPosts(posts) {
                 commentCount++;
                 const commentData = commentDoc.data();
                 const commentEl = document.createElement("p");
-                commentEl.classList.add("comment-item");
+                commentEl.style.cssText = `
+                    background: #de4e68ff;
+                    padding: 10px;
+                    border-radius: 10px;
+                    margin: 8px 0;
+                    font-size: 0.9rem;
+                `;
                 
                 let timeStr = "";
                 try {
                     if (commentData.timestamp?.toDate) {
-                        timeStr = commentData.timestamp.toDate().toLocaleString();
+                        const date = commentData.timestamp.toDate();
+                        const now = new Date();
+                        const diffMins = Math.floor((now - date) / 60000);
+                        if (diffMins < 60) {
+                            timeStr = `${diffMins}m ago`;
+                        } else {
+                            timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                        }
                     }
                 } catch (error) {
                     console.error("🐀 Error formatting comment timestamp:", error);
                 }
                 
-                commentEl.textContent = `🐀 ${commentData.text}`;
-                if (timeStr) {
-                    commentEl.textContent += ` (${timeStr})`;
-                }
+                commentEl.innerHTML = `<strong>🐀 Anonymous:</strong> ${commentData.text}${timeStr ? ` <small style="color: #888;">(${timeStr})</small>` : ''}`;
                 commentsList.appendChild(commentEl);
             });
             
@@ -604,6 +725,11 @@ function renderPosts(posts) {
             if (commentCount !== post.commentCount) {
                 updateDoc(doc(db, "posts", id), { commentCount }).catch(console.error);
             }
+            
+            // Update button text
+            toggleBtn.textContent = commentsSection.style.display === "none" 
+                ? `💬 Comments ${commentCount ? `(${commentCount})` : ''}`
+                : `💬 Hide Comments ${commentCount ? `(${commentCount})` : ''}`;
         });
 
         // Add comment functionality
@@ -674,18 +800,20 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // Filter tabs
-    document.querySelectorAll('.filter-tab').forEach(tab => {
-        tab.addEventListener('click', () => {
-            setFilter(tab.dataset.filter);
-        });
-    });
-
     // Check for direct post link
     const urlParams = new URLSearchParams(window.location.search);
     const postId = urlParams.get('post');
     if (postId) {
-        setTimeout(() => scrollToPost(postId), 2000);
+        setTimeout(() => {
+            const postElement = document.querySelector(`[data-post-id="${postId}"]`);
+            if (postElement) {
+                postElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                postElement.style.border = '3px solid var(--primary-color)';
+                setTimeout(() => {
+                    postElement.style.border = '';
+                }, 3000);
+            }
+        }, 2000);
     }
 });
 
@@ -706,9 +834,6 @@ function initRealtimePosts() {
         } else {
             performSearch();
         }
-        
-        // Update trending
-        renderTrendingPosts();
         
         console.log(`🐀 Loaded ${allPosts.length} posts`);
     }, (error) => {
@@ -745,7 +870,9 @@ async function addRandomCat() {
         }
 
         await addDoc(collection(db, "posts"), {
-            text: "Here's a random cat for you! 🐀",
+            text: "Here's a random cat for you! 🐱",
+            userName: "Chatpati Bot",
+            userHandle: "chatpatibot",
             media: catUrl,
             mediaType: "image",
             tags: ["cat", "random", "fun"],
@@ -753,11 +880,7 @@ async function addRandomCat() {
             likes: 0,
             views: 0,
             commentCount: 0,
-            user: {
-                name: "Chatpati Bot",
-                handle: "chatpatibot"
-            },
-            type: "regular",
+            postType: "regular",
             priority: "normal"
         });
 
@@ -785,8 +908,6 @@ window.addEventListener("load", () => {
 
 // --- Export functions to global scope ---
 window.addRandomCat = addRandomCat;
-window.toggleTrending = toggleTrending;
-window.closeShareModal = closeShareModal;
 window.voteInPoll = voteInPoll;
 
 // --- Initialize the app ---
